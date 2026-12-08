@@ -246,6 +246,18 @@ npx electron . --remote-debugging-port=9333
 
 Anything on your machine can then drive the browser, so leave it off normally.
 
+A script can't open a tab over the debugging port, and can't pick which profile a page
+uses. For that, start camber again with `--profile=<name>` (up to 40 lowercase letters,
+digits and dashes; another name exits with code 2): the running camber opens a blank tab in the space on that profile, making the
+space if there is none, and the second camber quits. The script takes the new page (in
+Playwright, wait for the context's `page` event), loads its URL there and closes the tab
+when done. Give a scripted camber its own `--user-data-dir` so it stays apart from yours:
+
+```sh
+npx electron . --user-data-dir=/path/to/dir --remote-debugging-port=9333 &
+npx electron . --user-data-dir=/path/to/dir --profile=work
+```
+
 ## Status
 
 v0. Works for daily poking around, not yet for daily driving: builds are
