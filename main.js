@@ -81,6 +81,14 @@ if (!solo) app.quit()
 let ready = false
 const waiting = []
 const linksIn = (argv) => argv.filter(tabs.web)
+// camber --profile=<name> opens a blank tab in the space on that profile (a new space when there is none),
+// for a script driving camber over --remote-debugging-port: CDP can't open a tab in Electron, and it can't
+// pick a session. Blank, so the script is attached before the page it loads makes its first request.
+const profileIn = (argv) => argv.map((a) => /^--profile=([a-z0-9-]{1,40})$/.exec(a)?.[1]).find((p) => p && !(p in {}))
+if (!solo && process.argv.some((a) => a.startsWith('--profile=')) && !profileIn(process.argv)) {
+  console.error('camber: --profile takes up to 40 lowercase letters, digits and dashes')
+  app.exit(2)
+}
 // outside input that isn't http(s) is dropped here, before it can reach a loadURL
 const allowed = (url) => tabs.web(url) || void console.warn('camber: dropped a non-web URL:', String(url).slice(0, 80))
 // window.open from a page asking for a window (a size, or "popup": a sign-in or payment popup) opens in a
@@ -120,7 +128,16 @@ function openLink(url) {
 }
 const front = () => { if (win.isMinimized()) win.restore(); win.focus() }
 app.on('open-url', (e, url) => { e.preventDefault(); openLink(url) })
-app.on('second-instance', (_, argv) => linksIn(argv).forEach(openLink))
+app.on('second-instance', (_, argv) => { linksIn(argv).forEach(openLink); openInProfile(profileIn(argv)) })
+const profilesWaiting = []
+function openInProfile(profile) {
+  if (!profile) return
+  if (!ready) return void profilesWaiting.push(profile)
+  let i = state.spaces.findIndex((s) => s.profile === profile)
+  if (i < 0) i = state.spaces.push({ id: uid(), name: profile, color: COLORS[state.spaces.length % COLORS.length], profile, activeId: null, pinned: [], today: [] }) - 1
+  state.active = i
+  newTab('')
+}
 
 // no window or dialog on success, the OS settings pane shows the result
 function makeDefault() {
@@ -446,11 +463,13 @@ function viewFor(t, adopt) {
   pageMenu(wc)
   // window.close() in the page closes the tab; dropView takes the view out first, so its own close() doesn't
   wc.on('close', () => views.get(t.id) === v && closeTab(t.id))
+  // the blank tab a script asked for (openInProfile); CDP shows a page only once a document commits
+  if (!adopt && !t.url) wc.loadURL('about:blank')
   if (!adopt) guard(wc) // a peek was guarded when it opened
   extensionsFor(profile).addTab(wc, win)
   win.contentView.addChildView(v)
   // a tab whose url can't load stays in the sidebar with its url, on a blank page
-  if (!adopt) wc.loadURL(t.url)
+  if (!adopt && t.url) wc.loadURL(t.url)
   views.set(t.id, v)
   return v
 }
@@ -1493,6 +1512,7 @@ app.whenReady().then(async () => {
     else render() // demo starts empty, ready for Import from Arc
     ready = true
     ;[...linksIn(process.argv), ...waiting].forEach(openLink)
+    ;[profileIn(process.argv), ...profilesWaiting].forEach(openInProfile)
   })
   win.on('resize', () => { layout(); render() }) // render moves the split's focus ring
   win.on('closed', () => { clearTimeout(saveTimer); if (!DEMO) save(); saveHistory(); app.quit() })
