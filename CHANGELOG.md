@@ -3,6 +3,13 @@
 Newest first. Installers and the full notes are on the
 [releases page](https://github.com/yuvrajangadsingh/camber/releases).
 
+## 0.6.6 (2026-12-09)
+
+- For scripts: starting camber again with `--profile=<name>` opens a blank tab
+  in that profile's space, so a script connected over remote debugging can load
+  pages with that profile's cookies. README, Remote debugging, has the steps.
+- Tried on macOS (Apple Silicon) from source. Windows and Linux are untested.
+
 ## 0.6.5 (2026-11-24)
 
 - Import from Arc now brings your Arc history too: the last 5000 pages of each
